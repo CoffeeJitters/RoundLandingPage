@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Section } from "@/components/Section";
+import { supabase } from "@/lib/supabaseClient";
 
 const benefits = [
   "Works at multiple bars",
@@ -22,14 +23,27 @@ const steps = [
 
 export default function HomePage() {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "success">("idle");
+  const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!email) return;
-    // For now, just log and show success message
-    console.log("Clink waitlist email:", email);
-    setStatus("success");
+    if (!email || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setStatus("idle");
+
+    const { error } = await supabase.from("waitlist").insert({ email });
+
+    if (error) {
+      console.error("Error saving waitlist email:", error);
+      setStatus("error");
+    } else {
+      console.log("Clink waitlist email:", email);
+      setStatus("success");
+    }
+
+    setIsSubmitting(false);
   };
 
   return (
@@ -78,13 +92,18 @@ export default function HomePage() {
                 placeholder="Enter your email"
                 aria-label="Email address"
               />
-              <Button type="submit" fullWidth className="sm:w-auto">
-                Join the Waitlist
+              <Button type="submit" fullWidth className="sm:w-auto" disabled={isSubmitting}>
+                {isSubmitting ? "Joining..." : "Join the Waitlist"}
               </Button>
             </div>
             {status === "success" && (
               <p className="text-xs font-medium text-emerald-400">
                 Added to waitlist
+              </p>
+            )}
+            {status === "error" && (
+              <p className="text-xs font-medium text-red-400">
+                Something went wrong. Please try again.
               </p>
             )}
           </form>
